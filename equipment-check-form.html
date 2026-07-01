@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Pestea — Weekly Equipment Check</title>
+<style>
+  :root{--green:#1f6b4d;--green-d:#16513a;--bg:#f4f6f5;--card:#fff;--line:#dfe5e2;
+        --ink:#16201b;--muted:#6b7a73;--fail:#e07b00;--ok:#1f6b4d;--radius:14px;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45}
+  header{background:var(--green);color:#fff;padding:18px 18px 16px;position:sticky;top:0;z-index:5}
+  header h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.2px}
+  header p{margin:4px 0 0;font-size:13px;opacity:.85}
+  main{max-width:620px;margin:0 auto;padding:16px 14px 120px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+  label.fld{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+  select,input[type=text],textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff;color:var(--ink);font-family:inherit}
+  textarea{min-height:74px;resize:vertical}
+  .muted{color:var(--muted);font-size:13px}
+  .eq h4{margin:0 0 4px;font-size:15px;font-weight:700}
+  .eq .sn{font-size:12px;color:var(--muted);margin:0 0 10px}
+  .pf,.yn{display:flex;gap:10px}
+  .pf button{flex:1;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer}
+  .pf button.pass.on{background:var(--ok);border-color:var(--ok);color:#fff}
+  .pf button.fail.on{background:var(--fail);border-color:var(--fail);color:#fff}
+  .notewrap{margin-top:10px;display:none}.notewrap.show{display:block}
+  .svc{margin-top:10px;display:flex;align-items:center;gap:9px;font-size:14px;color:var(--green-d)}
+  .svc input{width:20px;height:20px}
+  .badge{display:inline-block;font-size:11px;font-weight:700;color:var(--green-d);background:#e3f0ea;border-radius:6px;padding:2px 7px;margin-left:6px;vertical-align:middle}
+  .toolrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+  .toolrow:first-child{border-top:none}
+  .toolrow .tname{flex:1;font-size:14px;font-weight:600}
+  .toolrow .yn button{padding:8px 16px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+  .yn button.yes.on{background:var(--ok);border-color:var(--ok);color:#fff}
+  .yn button.no.on{background:var(--fail);border-color:var(--fail);color:#fff}
+  .declare{display:flex;align-items:flex-start;gap:10px;font-size:14px}
+  .declare input{width:22px;height:22px;margin-top:1px}
+  .submit{position:fixed;left:0;right:0;bottom:0;padding:12px 14px;background:linear-gradient(transparent,var(--bg) 22%)}
+  .submit button{display:block;width:100%;max-width:620px;margin:0 auto;padding:16px;background:var(--green);color:#fff;border:none;border-radius:12px;font-size:17px;font-weight:700;cursor:pointer}
+  .submit button:disabled{opacity:.5}
+  .err{color:var(--fail);font-size:13px;margin-top:5px;display:none}.err.show{display:block}
+  #loading,#loaderr{text-align:center;padding:40px 20px;color:var(--muted)}
+  #loaderr{display:none}
+  #loaderr button{margin-top:12px;padding:10px 20px;border:1px solid var(--green);background:#fff;color:var(--green);border-radius:10px;font-weight:600}
+  #done{display:none;text-align:center;padding:40px 20px}#done .tick{font-size:54px}#done h2{margin:10px 0 6px}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pestea — Weekly Equipment Check</h1>
+  <p>Submit every <strong>Friday</strong> for the equipment at your site</p>
+</header>
+
+<main>
+  <div id="loading">Loading equipment list…</div>
+  <div id="loaderr">
+    Couldn't load the equipment list.
+    <div><button onclick="loadData()">Retry</button></div>
+  </div>
+
+  <div id="form" class="hide">
+    <div class="card">
+      <label class="fld" for="site">Site</label>
+      <select id="site" onchange="onSite()"><option value="">— select your site —</option></select>
+      <div class="err" id="site-err">Please select your site.</div>
+    </div>
+
+    <div class="card hide" id="bycard">
+      <label class="fld" for="checkedby">Checked by</label>
+      <input type="text" id="checkedby" placeholder="Your name">
+      <div class="err" id="by-err">Please enter who carried out the check.</div>
+    </div>
+
+    <div id="eqlist"></div>
+
+    <div class="card hide" id="toolscard">
+      <label class="fld">Site tools present</label>
+      <div id="toollist"></div>
+      <div class="err" id="tool-err">Please mark every tool Yes or No.</div>
+    </div>
+
+    <div class="card hide" id="notescard">
+      <label class="fld" for="notes">Anything else to report?</label>
+      <textarea id="notes" placeholder="Faults, missing items, parts needed…"></textarea>
+    </div>
+
+    <div class="card hide" id="declcard">
+      <div class="declare">
+        <input type="checkbox" id="declare">
+        <label for="declare">I confirm I have physically checked the equipment listed above this week.</label>
+      </div>
+      <div class="err" id="decl-err">Please confirm before submitting.</div>
+    </div>
+  </div>
+
+  <div id="done">
+    <div class="tick">✓</div><h2>Check submitted</h2><p class="muted" id="donemsg"></p>
+  </div>
+</main>
+
+<div class="submit hide" id="submitbar">
+  <button id="submitBtn" onclick="submitForm()">Submit Equipment Check</button>
+</div>
+
+<script>
+  // ── CONFIG ─────────────────────────────────────────────────────────────────
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx500pf9cSYr0PVksNLzh8pOVJmFoJGF3OMSOsYpApHeKteDKIL6-bhSgEWJTdjzCBw/exec';
+
+  let SITES = [];               // fetched live from the Equipment tab
+  let TOOLS = [];
+  let current = null;
+  const state = {};
+  const toolState = {};
+
+  // ── load the live list ──────────────────────────────────────────────────────
+  function loadData(){
+    document.getElementById('loading').style.display='block';
+    document.getElementById('loaderr').style.display='none';
+    fetch(APPS_SCRIPT_URL, {method:'GET'})
+      .then(r=>r.json())
+      .then(d=>{
+        SITES = d.sites || []; TOOLS = d.tools || [];
+        const sel=document.getElementById('site');
+        SITES.forEach(s=>{ const o=document.createElement('option'); o.value=s.site; o.textContent=s.site; sel.appendChild(o); });
+        document.getElementById('loading').style.display='none';
+        document.getElementById('form').classList.remove('hide');
+        document.getElementById('submitbar').classList.remove('hide');
+      })
+      .catch(()=>{
+        document.getElementById('loading').style.display='none';
+        document.getElementById('loaderr').style.display='block';
+      });
+  }
+  loadData();
+
+  function onSite(){
+    current = SITES.find(s=>s.site===document.getElementById('site').value)||null;
+    for(const k in state) delete state[k];
+    const eq=document.getElementById('eqlist'); eq.innerHTML='';
+    if(!current){ ['bycard','toolscard','notescard','declcard'].forEach(x=>document.getElementById(x).classList.add('hide')); return; }
+    document.getElementById('bycard').classList.remove('hide');
+
+    (current.equipment||[]).forEach((item,idx)=>{
+      const key='eq'+idx;
+      state[key]={result:'',note:'',serviced:false,name:item.name,serial:item.serial||'',service:!!item.service,row:item.row};
+      const div=document.createElement('div'); div.className='card';
+      div.innerHTML =
+        '<div class="eq">'
+        + '<h4>'+item.name+(item.service?'<span class="badge">SERVICE TRACKED</span>':'')+'</h4>'
+        + (item.serial? '<p class="sn">Serial / ID: '+item.serial+'</p>' : '')
+        + '<div class="pf">'
+        +   '<button type="button" class="pass" onclick="setPF(\''+key+'\',\'PASS\',this)">Pass</button>'
+        +   '<button type="button" class="fail" onclick="setPF(\''+key+'\',\'FAIL\',this)">Fail</button>'
+        + '</div>'
+        + '<div class="notewrap" id="nw-'+key+'"><input type="text" placeholder="What is the fault?" oninput="setNote(\''+key+'\',this.value)"></div>'
+        + (item.service? '<label class="svc"><input type="checkbox" onchange="setServiced(\''+key+'\',this.checked)"> Serviced this week (updates the service record)</label>' : '')
+        + '</div>';
+      eq.appendChild(div);
+    });
+
+    const tl=document.getElementById('toollist'); tl.innerHTML='';
+    for(const k in toolState) delete toolState[k];
+    TOOLS.forEach((name,ti)=>{
+      const tk='tool'+ti; toolState[tk]={name:name,val:''};
+      const row=document.createElement('div'); row.className='toolrow';
+      row.innerHTML='<div class="tname">'+name+'</div><div class="yn">'
+        +'<button type="button" class="yes" onclick="setTool(\''+tk+'\',\'Yes\',this)">Yes</button>'
+        +'<button type="button" class="no" onclick="setTool(\''+tk+'\',\'No\',this)">No</button></div>';
+      tl.appendChild(row);
+    });
+
+    ['toolscard','notescard','declcard'].forEach(x=>document.getElementById(x).classList.remove('hide'));
+  }
+
+  function setPF(key,val,btn){ state[key].result=val; const w=btn.closest('.pf'); w.querySelectorAll('button').forEach(b=>b.classList.remove('on')); btn.classList.add('on');
+    document.getElementById('nw-'+key).classList.toggle('show', val==='FAIL'); }
+  function setNote(key,v){ state[key].note=v; }
+  function setServiced(key,v){ state[key].serviced=v; }
+  function setTool(key,val,btn){ toolState[key].val=val; const w=btn.closest('.yn'); w.querySelectorAll('button').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }
+  function show(id,on){ document.getElementById(id).classList.toggle('show',on); }
+
+  function submitForm(){
+    let ok=true;
+    if(!current){ show('site-err',true); ok=false; } else show('site-err',false);
+    const by=document.getElementById('checkedby').value.trim();
+    show('by-err', current && !by); if(current && !by) ok=false;
+    let missing=false; for(const k in state){ if(!state[k].result) missing=true; }
+    let toolMissing=false; for(const k in toolState){ if(!toolState[k].val) toolMissing=true; }
+    show('tool-err', current && toolMissing); if(current && toolMissing) ok=false;
+    const decl=document.getElementById('declare').checked;
+    show('decl-err', current && !decl);
+    if(current && (missing || !decl)) ok=false;
+    if(missing){ alert('Please mark every item Pass or Fail.'); return; }
+    if(!ok) return;
+
+    const btn=document.getElementById('submitBtn'); btn.disabled=true; btn.textContent='Submitting…';
+    const items=Object.keys(state).map(k=>({name:state[k].name,serial:state[k].serial,result:state[k].result,note:state[k].note||'',service:!!state[k].service,serviced:!!state[k].serviced,row:state[k].row}));
+    const tools=Object.keys(toolState).map(k=>({name:toolState[k].name,present:toolState[k].val}));
+    const payload={site:current.site,technician:by,notes:document.getElementById('notes').value||'',items:items,tools:tools};
+
+    fetch(APPS_SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)})
+      .then(()=>{
+        document.getElementById('form').style.display='none';
+        document.getElementById('submitbar').style.display='none';
+        document.getElementById('done').style.display='block';
+        const fails=items.filter(i=>i.result==='FAIL').length;
+        document.getElementById('donemsg').textContent=current.site+(fails?'  •  '+fails+' item(s) marked Fail':'  •  all items passed');
+      })
+      .catch(()=>{ btn.disabled=false; btn.textContent='Submit Equipment Check'; alert('Could not submit. Check your connection and try again.'); });
+  }
+</script>
+</body>
+</html>
